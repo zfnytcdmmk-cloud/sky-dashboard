@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大西洋的看板 · 天气 月相 时间</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #06060f;
+            --card: rgba(255,255,255,0.04);
+            --border: rgba(255,255,255,0.08);
+            --text: #eeeeff;
+            --muted: #7777aa;
+            --accent: #7c6fff;
+            --green: #6bffb8;
+            --gold: #ffe87c;
+            --pink: #ff6b9d;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── 星空背景 ── */
+        #stars {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── 布局 ── */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 48px 24px 64px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 56px;
+        }
+
+        header h1 {
+            font-family: 'Space Mono', monospace;
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            background: linear-gradient(135deg, var(--accent), var(--pink), var(--green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+            letter-spacing: -1px;
+        }
+
+        header p { color: var(--muted); font-size: 0.9rem; letter-spacing: 3px; text-transform: uppercase; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        /* ── 卡片 ── */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px;
+            backdrop-filter: blur(12px);
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+        .card:hover { transform: translateY(-5px); border-color: rgba(124,111,255,0.35); }
+
+        .card-label {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--muted);
+            margin-bottom: 22px;
+        }
+
+        .label-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* ── 时间卡片 ── */
+        .card-time { position: relative; overflow: hidden; }
+        .card-time::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 21px;
+            background: linear-gradient(135deg, var(--accent), var(--pink), var(--green), var(--accent));
+            background-size: 300% 300%;
+            animation: grad 5s ease infinite;
+            z-index: -1;
+        }
+        @keyframes grad {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .time-clock {
+            font-family: 'Space Mono', monospace;
+            font-size: clamp(2.6rem, 6vw, 3.8rem);
+            font-weight: 700;
+            letter-spacing: -2px;
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+        .time-sec { color: var(--accent); }
+
+        .time-date { color: var(--muted); font-size: 0.9rem; margin-bottom: 18px; }
+
+        .tz-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(124,111,255,0.12);
+            border: 1px solid rgba(124,111,255,0.25);
+            border-radius: 20px;
+            padding: 4px 14px;
+            font-size: 0.78rem;
+            color: var(--accent);
+        }
+
+        /* ── 天气卡片 ── */
+        .search-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .search-row input {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 9px 14px;
+            color: var(--text);
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-row input::placeholder { color: var(--muted); }
+        .search-row input:focus { border-color: rgba(124,111,255,0.5); }
+
+        .btn {
+            background: var(--accent);
+            border: none;
+            border-radius: 10px;
+            padding: 9px 16px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-family: inherit;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.8; }
+        .btn:active { opacity: 0.65; }
+
+        .w-city { color: var(--muted); font-size: 0.82rem; margin-bottom: 10px; }
+
+        .w-main {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .w-icon { font-size: 3.8rem; line-height: 1; }
+        .w-temp {
+            font-family: 'Space Mono', monospace;
+            font-size: 2.8rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .w-desc { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+
+        .w-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .w-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            padding: 11px 13px;
+        }
+        .w-item-label { color: var(--muted); font-size: 0.72rem; margin-bottom: 3px; }
+        .w-item-val { font-size: 0.95rem; font-weight: 500; }
+
+        /* ── 月相卡片 ── */
+        .moon-center {
+            text-align: center;
+            padding: 12px 0 18px;
+        }
+        .moon-glyph {
+            font-size: 5.5rem;
+            line-height: 1;
+            display: block;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 0 20px rgba(255,232,124,0.4));
+        }
+        .moon-name { font-size: 1.35rem; font-weight: 600; margin-bottom: 2px; }
+        .moon-en { color: var(--muted); font-size: 0.82rem; }
+
+        .moon-bar-wrap {
+            margin: 16px 0 6px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            height: 5px;
+            overflow: hidden;
+        }
+        .moon-bar {
+            height: 100%;
+            border-radius: 8px;
+            background: linear-gradient(90deg, var(--accent), var(--gold));
+            transition: width 0.6s ease;
+        }
+        .moon-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: var(--muted);
+            margin-bottom: 16px;
+        }
+
+        .moon-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .moon-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            padding: 11px 13px;
+        }
+        .moon-item-label { color: var(--muted); font-size: 0.72rem; margin-bottom: 3px; }
+        .moon-item-val { font-size: 0.95rem; font-weight: 500; }
+
+        /* ── 状态 ── */
+        .state-msg {
+            text-align: center;
+            padding: 24px 0;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+        .state-err { color: #ff6b6b; }
+
+        /* ── 响应式 ── */
+        @media (max-width: 680px) {
+            .container { padding: 32px 16px 48px; }
+            header { margin-bottom: 36px; }
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div class="container">
+    <header>
+        <h1>大西洋的看板</h1>
+        <p>天气 &nbsp;·&nbsp; 月相 &nbsp;·&nbsp; 时间</p>
+    </header>
+
+    <div class="grid">
+
+        <!-- 时间 -->
+        <div class="card card-time">
+            <div class="card-label">
+                <span class="label-dot" style="background:var(--accent)"></span>
+                当前时间
+            </div>
+            <div class="time-clock">
+                <span id="th"></span>:<span id="tm"></span>:<span class="time-sec" id="ts"></span>
+            </div>
+            <div class="time-date" id="td"></div>
+            <div class="tz-pill" id="tz">⊙ &nbsp; 加载中</div>
+        </div>
+
+        <!-- 天气 -->
+        <div class="card">
+            <div class="card-label">
+                <span class="label-dot" style="background:var(--green)"></span>
+                天气查询
+            </div>
+            <div class="search-row">
+                <input id="city" type="text" placeholder="输入城市名称..." value="Shanghai" />
+                <button class="btn" onclick="loadWeather()">查询</button>
+            </div>
+            <div id="weather"><div class="state-msg">加载中…</div></div>
+        </div>
+
+        <!-- 月相 -->
+        <div class="card">
+            <div class="card-label">
+                <span class="label-dot" style="background:var(--gold)"></span>
+                月相信息
+            </div>
+            <div id="moon"><div class="state-msg">计算中…</div></div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   星空背景
+═══════════════════════════════════════════════ */
+(function () {
+    const c = document.getElementById('stars');
+    const ctx = c.getContext('2d');
+    let stars = [];
+
+    function resize() { c.width = innerWidth; c.height = innerHeight; }
+
+    function init() {
+        stars = Array.from({ length: 220 }, () => ({
+            x: Math.random() * c.width,
+            y: Math.random() * c.height,
+            r: Math.random() * 1.4 + 0.2,
+            a: Math.random(),
+            da: (Math.random() - 0.5) * 0.006
+        }));
+    }
+
+    function tick() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        for (const s of stars) {
+            s.a += s.da;
+            if (s.a <= 0 || s.a >= 1) s.da *= -1;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(190,190,255,${s.a.toFixed(2)})`;
+            ctx.fill();
+        }
+        requestAnimationFrame(tick);
+    }
+
+    resize(); init(); tick();
+    addEventListener('resize', () => { resize(); init(); });
+})();
+
+/* ═══════════════════════════════════════════════
+   时钟
+═══════════════════════════════════════════════ */
+const DAYS = ['日', '一', '二', '三', '四', '五', '六'];
+const pad = n => String(n).padStart(2, '0');
+
+function tickClock() {
+    const d = new Date();
+    document.getElementById('th').textContent = pad(d.getHours());
+    document.getElementById('tm').textContent = pad(d.getMinutes());
+    document.getElementById('ts').textContent = pad(d.getSeconds());
+    document.getElementById('td').textContent =
+        `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日   星期${DAYS[d.getDay()]}`;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const off = -d.getTimezoneOffset() / 60;
+    document.getElementById('tz').textContent =
+        `⊙  ${tz}   UTC${off >= 0 ? '+' : ''}${off}`;
+}
+
+setInterval(tickClock, 1000);
+tickClock();
+
+/* ═══════════════════════════════════════════════
+   天气  (wttr.in — 无需 API Key)
+═══════════════════════════════════════════════ */
+const CODE_MAP = {
+    113: ['☀️', '晴天'],      116: ['⛅', '晴时多云'],   119: ['🌥️', '多云'],
+    122: ['☁️', '阴天'],      143: ['🌫️', '有雾'],       176: ['🌦️', '局部阵雨'],
+    200: ['⛈️', '雷阵雨'],    227: ['🌨️', '吹雪'],       230: ['❄️', '暴风雪'],
+    248: ['🌫️', '大雾'],      263: ['🌦️', '小阵雨'],     266: ['🌧️', '小雨'],
+    293: ['🌦️', '局部小雨'],  296: ['🌧️', '小雨'],       299: ['🌧️', '中雨'],
+    302: ['🌧️', '中雨'],      305: ['🌧️', '大雨'],       308: ['🌧️', '暴雨'],
+    317: ['🌨️', '雨夹雪'],    320: ['🌨️', '中雨夹雪'],   323: ['🌨️', '小雪'],
+    326: ['🌨️', '中雪'],      329: ['❄️', '大雪'],        332: ['❄️', '大雪'],
+    335: ['❄️', '强降雪'],    338: ['❄️', '暴雪'],        350: ['🧊', '冰雹'],
+    353: ['🌦️', '小阵雨'],    356: ['🌧️', '中大阵雨'],   359: ['🌧️', '暴雨'],
+    362: ['🌨️', '雨夹雪'],    368: ['🌨️', '小阵雪'],     371: ['❄️', '大阵雪'],
+    386: ['⛈️', '雷雨'],      389: ['⛈️', '大雷雨'],      395: ['⛈️', '雷雪']
+};
+
+function wIcon(code) { return CODE_MAP[+code] || ['🌈', '未知']; }
+
+async function loadWeather() {
+    const city = document.getElementById('city').value.trim();
+    if (!city) return;
+    const el = document.getElementById('weather');
+    el.innerHTML = '<div class="state-msg">查询中…</div>';
+    try {
+        const r = await fetch(`https://wttr.in/${encodeURIComponent(city)}?format=j1`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = await r.json();
+        const cur = d.current_condition[0];
+        const area = d.nearest_area[0];
+        const [icon, desc] = wIcon(cur.weatherCode);
+        el.innerHTML = `
+            <div class="w-city">📍 ${area.areaName[0].value}, ${area.country[0].value}</div>
+            <div class="w-main">
+                <div class="w-icon">${icon}</div>
+                <div>
+                    <div class="w-temp">${cur.temp_C}°</div>
+                    <div class="w-desc">${desc}</div>
+                </div>
+            </div>
+            <div class="w-grid">
+                <div class="w-item"><div class="w-item-label">体感温度</div><div class="w-item-val">${cur.FeelsLikeC}°C</div></div>
+                <div class="w-item"><div class="w-item-label">相对湿度</div><div class="w-item-val">${cur.humidity}%</div></div>
+                <div class="w-item"><div class="w-item-label">风速</div><div class="w-item-val">${cur.windspeedKmph} km/h</div></div>
+                <div class="w-item"><div class="w-item-label">能见度</div><div class="w-item-val">${cur.visibility} km</div></div>
+            </div>`;
+    } catch (e) {
+        el.innerHTML = `<div class="state-msg state-err">⚠ 无法获取天气<br><small>${e.message}</small></div>`;
+    }
+}
+
+document.getElementById('city').addEventListener('keydown', e => { if (e.key === 'Enter') loadWeather(); });
+
+/* ═══════════════════════════════════════════════
+   月相计算
+═══════════════════════════════════════════════ */
+const PHASES = [
+    { name: '新月',   en: 'New Moon',        emoji: '🌑', lo: 0,     hi: 0.034 },
+    { name: '眉月',   en: 'Waxing Crescent', emoji: '🌒', lo: 0.034, hi: 0.25  },
+    { name: '上弦月', en: 'First Quarter',   emoji: '🌓', lo: 0.25,  hi: 0.286 },
+    { name: '盈凸月', en: 'Waxing Gibbous',  emoji: '🌔', lo: 0.286, hi: 0.5   },
+    { name: '满月',   en: 'Full Moon',       emoji: '🌕', lo: 0.5,   hi: 0.535 },
+    { name: '亏凸月', en: 'Waning Gibbous',  emoji: '🌖', lo: 0.535, hi: 0.75  },
+    { name: '下弦月', en: 'Last Quarter',    emoji: '🌗', lo: 0.75,  hi: 0.786 },
+    { name: '残月',   en: 'Waning Crescent', emoji: '🌘', lo: 0.786, hi: 1.0   },
+];
+
+// 参考新月：2000-01-06 18:14 UTC
+const REF = new Date('2000-01-06T18:14:00Z');
+const SYNODIC = 29.530588853;
+
+function moonInfo(now) {
+    const elapsed = (now - REF) / 86400000;
+    const phase = ((elapsed / SYNODIC) % 1 + 1) % 1;
+    const age = phase * SYNODIC;
+    const cur = PHASES.find(p => phase >= p.lo && phase < p.hi) || PHASES[0];
+    const illum = Math.round((1 - Math.cos(phase * 2 * Math.PI)) / 2 * 100);
+    const toFull = ((0.5 - phase + 1) % 1) * SYNODIC;
+    const toNew  = ((1   - phase    ) % 1) * SYNODIC;
+    return { phase, age: Math.round(age), ...cur, illum,
+             toFull: Math.round(toFull), toNew: Math.round(toNew) };
+}
+
+function renderMoon() {
+    const m = moonInfo(new Date());
+    const pct = (m.phase * 100).toFixed(1);
+    document.getElementById('moon').innerHTML = `
+        <div class="moon-center">
+            <span class="moon-glyph">${m.emoji}</span>
+            <div class="moon-name">${m.name}</div>
+            <div class="moon-en">${m.en}</div>
+        </div>
+        <div class="moon-bar-wrap">
+            <div class="moon-bar" style="width:${pct}%"></div>
+        </div>
+        <div class="moon-bar-labels">
+            <span>新月 ●</span>
+            <span>月龄进度 ${pct}%</span>
+            <span>● 新月</span>
+        </div>
+        <div class="moon-grid">
+            <div class="moon-item"><div class="moon-item-label">月龄</div><div class="moon-item-val">${m.age} 天</div></div>
+            <div class="moon-item"><div class="moon-item-label">亮面比例</div><div class="moon-item-val">${m.illum}%</div></div>
+            <div class="moon-item"><div class="moon-item-label">距满月</div><div class="moon-item-val">${m.toFull === 0 ? '今天 🌕' : m.toFull + ' 天'}</div></div>
+            <div class="moon-item"><div class="moon-item-label">距新月</div><div class="moon-item-val">${m.toNew === 0 ? '今天 🌑' : m.toNew + ' 天'}</div></div>
+        </div>`;
+}
+
+/* ═══════════════════════════════════════════════
+   启动
+═══════════════════════════════════════════════ */
+loadWeather();
+renderMoon();
+</script>
+</body>
+</html>
